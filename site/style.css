@@ -620,7 +620,6 @@ tr.hl td { font-weight: 700; background: var(--surface-2); }
 @media (max-width: 640px) {
   .brand { order: 1; } .theme-btn { order: 2; } .asof { order: 3; flex: 1 1 100%; margin-top: -10px; }
   header.top .wrap { row-gap: 8px; padding-top: 8px; padding-bottom: 6px; }
-  .top-search { display: none; }   /* the header search does this job on phones */
   .hsearch { order: 4; flex: 1 1 100%; }
   .hsearch input { font-size: 16px; padding: 10px 12px 10px 34px; }   /* 16px stops iPhone zooming in */
   .hs-list { width: 100%; max-width: none; }

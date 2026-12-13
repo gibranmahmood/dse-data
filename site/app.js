@@ -824,9 +824,9 @@
     const showExtras = side === "buy" && !sector && !phase && !paidup && !rr && !fl;
     const wrongSide = side === "volume" ? 0 : list.filter(r => r.s.verdict !== (side === "buy" ? "Buy" : "Sell")).length;
     return h("div", null,
-      searchBox(),
       moodBanner(s.mood),
       sectorFlow(),
+      searchBox(),
       h("div", { class: "page-head" },
         h("div", null, h("h1", null, title), h("p", { class: "sub", style: "margin:0" }, sub))),
       h("div", { class: "filters" },
