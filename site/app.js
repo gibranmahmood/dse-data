@@ -652,8 +652,7 @@
       results.textContent = "";
       q = q.trim().toUpperCase();
       if (!q) return;
-      const hits = S.summary.stocks.filter(r => r.sym.includes(q))
-        .sort((a, b) => (b.sym.startsWith(q) - a.sym.startsWith(q)) || a.sym.localeCompare(b.sym)).slice(0, 4);
+      const hits = findShares(q, 4);
       hits.length ? hits.forEach(r => results.appendChild(quickCard(r))) : results.appendChild(h("div", { class: "empty" }, `No share matches “${q}”`));
     };
     const input = h("input", { type: "search", placeholder: "Search any share, e.g. BRACBANK", autocomplete: "off", value: S.topQ || "",
@@ -825,9 +824,9 @@
     const showExtras = side === "buy" && !sector && !phase && !paidup && !rr && !fl;
     const wrongSide = side === "volume" ? 0 : list.filter(r => r.s.verdict !== (side === "buy" ? "Buy" : "Sell")).length;
     return h("div", null,
+      searchBox(),
       moodBanner(s.mood),
       sectorFlow(),
-      searchBox(),
       h("div", { class: "page-head" },
         h("div", null, h("h1", null, title), h("p", { class: "sub", style: "margin:0" }, sub))),
       h("div", { class: "filters" },
@@ -960,8 +959,7 @@
       const q = S.q.trim().toUpperCase();
       results.textContent = "";
       if (q) {
-        const hits = s.stocks.filter(r => r.sym.includes(q))
-          .sort((a, b) => (b.sym.startsWith(q) - a.sym.startsWith(q)) || a.sym.localeCompare(b.sym)).slice(0, 6);
+        const hits = findShares(q, 6);
         hits.length ? hits.forEach(r => results.appendChild(quickCard(r)))
           : results.appendChild(h("div", { class: "empty" }, `No share matches “${S.q}”`));
       }
@@ -2062,20 +2060,65 @@
     S.lastHash = hash;
   }
 
-  function setTheme(t) {
+  // ---------- Header search: on every page; prefix matches first, Enter opens the top hit
+  function findShares(q, n) {
+    q = q.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!q) return [];
+    const flat = sym => sym.replace(/[^A-Z0-9]/g, "");
+    const scoreOf = sym => { const f = flat(sym); return f === q ? 0 : f.startsWith(q) ? 1 : f.includes(q) ? 2 : 9; };
+    return S.summary.stocks.map(r => [scoreOf(r.sym), r]).filter(x => x[0] < 9)
+      .sort((a, b) => a[0] - b[0] || a[1].sym.length - b[1].sym.length || a[1].sym.localeCompare(b[1].sym))
+      .slice(0, n).map(x => x[1]);
+  }
+  function headerSearch() {
+    const input = document.getElementById("hsearch"), list = document.getElementById("hsearch-list");
+    let hits = [], sel = 0;
+    const close = () => { list.hidden = true; list.textContent = ""; };
+    const open = sym => { input.value = ""; close(); input.blur(); go(sym); };
+    const paint = () => {
+      list.textContent = "";
+      if (!input.value.trim()) return close();
+      list.hidden = false;
+      if (!hits.length) return list.appendChild(h("div", { class: "hs-empty" }, `No share matches “${input.value.trim()}”`));
+      hits.forEach((r, i) => list.appendChild(h("div", { class: "hs-item" + (i === sel ? " on" : ""), role: "option",
+        onmousedown: e => { e.preventDefault(); open(r.sym); } },
+        h("span", { class: "hs-sym" }, r.sym), badge(r.s.verdict),
+        h("span", { class: "hs-sec small muted" }, r.sector),
+        h("span", { class: "hs-px num" }, num(r.close), " ", h("span", { class: "small " + (r.chg >= 0 ? "up" : "down") }, spct(r.chg))))));
+    };
+    input.addEventListener("input", () => { hits = findShares(input.value, 8); sel = 0; paint(); });
+    input.addEventListener("focus", () => { if (input.value.trim()) paint(); });
+    input.addEventListener("blur", () => setTimeout(close, 150));
+    input.addEventListener("keydown", e => {
+      if (e.key === "ArrowDown" && hits.length) { sel = (sel + 1) % hits.length; paint(); e.preventDefault(); }
+      else if (e.key === "ArrowUp" && hits.length) { sel = (sel - 1 + hits.length) % hits.length; paint(); e.preventDefault(); }
+      else if (e.key === "Enter" && hits.length) { open(hits[sel].sym); e.preventDefault(); }
+      else if (e.key === "Escape") { input.value = ""; close(); input.blur(); }
+    });
+    document.addEventListener("keydown", e => {
+      const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+      if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); input.focus(); }
+    });
+    document.getElementById("fab-search").addEventListener("click", () => {
+      window.scrollTo(0, 0); input.focus();
+    });
+  }
+
+  function setTheme(t, save) {
     if (t === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", t);
-    store("theme", t);
+    if (save) store("theme2", t);
     const btn = document.getElementById("theme");
     btn.textContent = { auto: "◐ Auto", light: "☀ Light", dark: "☾ Dark" }[t];
     btn.setAttribute("aria-label", `Theme: ${t} (click to change)`);
   }
 
   async function init() {
-    setTheme(load("theme") || "auto");
+    // A saved choice wins; with none, phones start light (not dark), computers follow the system setting.
+    setTheme(load("theme2") || (matchMedia("(max-width: 640px)").matches ? "light" : "auto"));
     document.getElementById("theme").addEventListener("click", () => {
       const cur = document.documentElement.getAttribute("data-theme") || "auto";
-      setTheme(cur === "auto" ? "light" : cur === "light" ? "dark" : "auto"); route();
+      setTheme(cur === "auto" ? "light" : cur === "light" ? "dark" : "auto", true); route();
     });
     const nav = document.querySelector("nav.tabs");
     TABS.forEach(([v, label]) => nav.appendChild(h("a", { href: "#" + v, "data-v": v, class: v === "portfolio" ? "nav-port" : v === "vport" ? "nav-vport" : v === "season" ? "nav-season" : null }, label)));
@@ -2094,6 +2137,7 @@
       return;
     }
     navCount();
+    headerSearch();
     window.addEventListener("hashchange", route);
     let rt, lastW = window.innerWidth;
     window.addEventListener("resize", () => {

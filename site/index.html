@@ -6,14 +6,26 @@
 <title>DSE Signals</title>
 <meta name="description" content="Daily 2-week buy / sell outlook for every Dhaka Stock Exchange share, from price, volume and fundamentals data.">
 <link rel="stylesheet" href="style.css?v=__V__">
+<script>
+  // Set the theme before the page paints: a saved choice wins; with none, phones start light, computers follow the system.
+  (function () { var t; try { t = localStorage.getItem("theme2"); } catch (e) {}
+    if (!t) t = matchMedia("(max-width: 640px)").matches ? "light" : "auto";
+    if (t !== "auto") document.documentElement.setAttribute("data-theme", t); })();
+</script>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="#top">DSE <span>Signals</span></a>
   <span class="asof" id="asof">Loading…</span>
+  <div class="hsearch" role="search">
+    <span class="ico" aria-hidden="true">⌕</span>
+    <input id="hsearch" type="search" placeholder="Find a share…  ( / )" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="Find a share" aria-controls="hsearch-list">
+    <div class="hs-list" id="hsearch-list" role="listbox" hidden></div>
+  </div>
   <nav class="tabs" aria-label="Sections"></nav>
   <button class="theme-btn" id="theme" type="button" aria-label="Theme: auto (click to change)">◐ Auto</button>
 </div></header>
+<button class="fab-search" id="fab-search" type="button" aria-label="Find a share">⌕</button>
 <main class="wrap" id="app" aria-live="polite"></main>
 <footer><div class="wrap">Built only from DSE day-end data and weekly company snapshots. Odds, not certainties — a research tool, not financial advice.</div></footer>
 <script src="charts.js?v=__V__"></script>
