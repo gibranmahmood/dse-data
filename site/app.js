@@ -658,7 +658,7 @@
     const input = h("input", { type: "search", placeholder: "Search any share, e.g. BRACBANK", autocomplete: "off", value: S.topQ || "",
       "aria-label": "Search shares", oninput: e => { S.topQ = e.target.value; render(e.target.value); } });
     if (S.topQ) render(S.topQ);
-    return h("div", null, h("div", { class: "search" }, h("span", { class: "ico", "aria-hidden": "true" }, "⌕"), input), results);
+    return h("div", { class: "top-search" }, h("div", { class: "search" }, h("span", { class: "ico", "aria-hidden": "true" }, "⌕"), input), results);
   }
   function spikeTable(list) {
     const mn = x => (x == null ? "–" : "Tk " + num(x, x < 10 ? 2 : 1) + " mn");
@@ -2073,6 +2073,7 @@
   function headerSearch() {
     const input = document.getElementById("hsearch"), list = document.getElementById("hsearch-list");
     let hits = [], sel = 0;
+    if (matchMedia("(max-width: 640px)").matches) input.placeholder = "Find a share, e.g. BRACBANK";
     const close = () => { list.hidden = true; list.textContent = ""; };
     const open = sym => { input.value = ""; close(); input.blur(); go(sym); };
     const paint = () => {

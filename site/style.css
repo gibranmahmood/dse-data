@@ -618,10 +618,13 @@ tr.hl td { font-weight: 700; background: var(--surface-2); }
 .hs-empty { padding: 10px; color: var(--muted); }
 .fab-search { display: none; }
 @media (max-width: 640px) {
-  .hsearch { order: 3; flex: 1 1 100%; }
+  .brand { order: 1; } .theme-btn { order: 2; } .asof { order: 3; flex: 1 1 100%; margin-top: -10px; }
+  header.top .wrap { row-gap: 8px; padding-top: 8px; padding-bottom: 6px; }
+  .top-search { display: none; }   /* the header search does this job on phones */
+  .hsearch { order: 4; flex: 1 1 100%; }
   .hsearch input { font-size: 16px; padding: 10px 12px 10px 34px; }   /* 16px stops iPhone zooming in */
   .hs-list { width: 100%; max-width: none; }
-  nav.tabs { order: 4; }
+  nav.tabs { order: 5; }
   .theme-btn { margin-left: auto; }
   .fab-search { display: grid; place-items: center; position: fixed; right: 16px; bottom: 18px; z-index: 20; width: 52px; height: 52px; border-radius: 50%;
     border: none; background: var(--accent); color: #fff; font-size: 24px; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
