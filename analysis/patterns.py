@@ -382,39 +382,36 @@ def build(m, syms):
     return out
 
 
-# ----------------------------------------------------------------- entry timing label (backtested, display only)
+# ----------------------------------------------------------------- Chasing (backtested; ranks Buys lower)
 CHASE_JUMP, CHASE_VOL, CHASE_VOL_JUMP = 0.08, 2.0, 0.02
-QUIET_UP, QUIET_DOWN, QUIET_VOL = 0.02, -0.03, 1.5
 
 
-def entry_labels(m, syms, pats):
-    """Chasing: up 8%+ today, or 2x+ normal volume on a 2%+ up day: wait for a calmer entry.
-    Quiet entry: a bullish pattern forming or confirmed in the last 2 sessions, today between -3% and +2% on under
-    1.5x normal volume. Backtest (Feb 2025-Dec 2026, next-open entry, +5%/-5% race vs the average share that day):
-    chasing -0.65% (t -5.0), quiet +0.38% (t +7.8), both halves the same sign."""
-    c = m.close.iloc[-2:]
-    chg = c.iloc[-1] / c.iloc[-2] - 1
+def chasing_wide(close, volume):
+    """date x symbol: up 8%+ on the day, or 2x+ its normal volume (average of the previous 20 traded sessions) on a
+    2%+ up day. Backtest (Feb 2025-Dec 2026, next-open entry, +5%/-5% race): -0.65% vs the average share that day
+    (t -5.0), the same sign in both halves. Ranking such Buys 0.10 lower lifted the top 5 Buys a day by ~0.1% per
+    trade on unseen days (Nov 2025-Nov 2026); the top 20 were unchanged. A 'quiet entry' boost and waiting 3 sessions
+    to buy were also tested and did not help."""
+    chg = close / close.shift(1) - 1
+    norm = volume.where(volume > 0).rolling(20, min_periods=5).mean().shift(1)
+    vx = volume / norm
+    return (chg >= CHASE_JUMP) | ((vx >= CHASE_VOL) & (chg >= CHASE_VOL_JUMP))
+
+
+def entry_labels(m, syms):
+    """{sym: chasing info or None} for the latest session."""
+    flag = chasing_wide(m.close.iloc[-30:], m.volume.iloc[-30:]).iloc[-1]
+    chg = (m.close.iloc[-1] / m.close.iloc[-2] - 1)
     v = m.volume.iloc[-21:]
-    norm = v.iloc[:-1].where(v.iloc[:-1] > 0).mean()
-    vx = v.iloc[-1] / norm
+    vx = v.iloc[-1] / v.iloc[:-1].where(v.iloc[:-1] > 0).mean()
     out = {}
     for sym in syms:
-        g, x = chg.get(sym), vx.get(sym)
-        if g is None or pd.isna(g):
+        if not bool(flag.get(sym, False)):
             out[sym] = None
             continue
-        xv = None if x is None or pd.isna(x) else float(x)
-        vol = f" on {xv:.1f}× normal volume" if xv is not None else ""
-        if g >= CHASE_JUMP or (xv is not None and xv >= CHASE_VOL and g >= CHASE_VOL_JUMP):
-            out[sym] = {"lab": "chasing", "chg": round(float(g), 4), "volx": xv and round(xv, 2),
-                        "text": f"Up {g:.1%} today{vol}: buying right after a loud jump did worse than the average share "
-                                f"(-0.65% over the month, 38% stops among Top-20 Buys vs 26%). Wait 2-3 sessions for a calmer entry or a dip."}
-            continue
-        bull = [p for p in pats.get(sym, []) if p["sig"] == "bull" and (p["status"] == "forming" or (p["ago"] is not None and p["ago"] <= 2))]
-        if bull and QUIET_DOWN < g < QUIET_UP and xv is not None and xv < QUIET_VOL:
-            out[sym] = {"lab": "quiet", "chg": round(float(g), 4), "volx": round(xv, 2),
-                        "text": f"{bull[0]['name']} with a calm day ({g:+.1%}{vol}): quiet setups like this beat the average share "
-                                f"(+0.38% over the month; Top-20 Buys +0.8% vs other Buys that day). A good day to enter if the tag is Buy."}
-        else:
-            out[sym] = None
+        g, x = float(chg[sym]), vx.get(sym)
+        vol = "" if x is None or pd.isna(x) else f" on {float(x):.1f}× normal volume"
+        out[sym] = {"lab": "chasing", "chg": round(g, 4), "volx": None if not vol else round(float(x), 2),
+                    "text": f"Up {g:.1%} today{vol}. Buying right after a loud jump did worse than the average share "
+                            f"(−0.65% over the month), so a Buy like this is ranked lower in the Top Buy list (0.10 off its score)."}
     return out

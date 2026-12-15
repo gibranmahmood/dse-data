@@ -46,6 +46,7 @@ def log(msg, t0=[time.time()]):
 
 
 RETEST_PENALTY = 0.10   # lead points taken off a Buy's ranking when its breakout retest failed
+CHASE_PENALTY = 0.10    # ... and when it is Chasing today (up 8%+, or 2x+ volume on a 2%+ up day; patterns.chasing_wide)
 
 
 def build_table(t, panel_day, goal, flat_avg):
@@ -73,7 +74,10 @@ def build_table(t, panel_day, goal, flat_avg):
     # A Buy whose breakout retest failed is ranked lower among Buys (not untagged): on unseen days such
     # Buys did ~0.8% worse per trade than other Buys of the same day. Display flags: see features.retest.
     t["retest_failed"] = (p["rt_state"] == -1) & (t["verdict"] == "Buy")
-    t["rank_score"] = t["tier"] + t["lead"] - RETEST_PENALTY * t["retest_failed"] + 1e-6 * t["conf"]
+    # A Chasing Buy (a loud jump today) is ranked lower too: on unseen days (Nov 2025-Nov 2026) this lifted the
+    # top 5 Buys a day by ~0.1% per trade in both halves of the year; the top 20 were unchanged.
+    t["chasing"] = (p["chasing"] == 1) & (t["verdict"] == "Buy")
+    t["rank_score"] = t["tier"] + t["lead"] - RETEST_PENALTY * t["retest_failed"] - CHASE_PENALTY * t["chasing"] + 1e-6 * t["conf"]
     t["sell_score"] = (2 - t["tier"]) - t["lead"] + 1e-6 * t["conf"]
     t["rank"] = t["rank_score"].rank(ascending=False, method="first").astype(int)
     for k in pickrank.PANEL_COLS:                                                # inputs of the Buy-list order

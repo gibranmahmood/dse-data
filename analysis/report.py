@@ -630,7 +630,7 @@ def build(m, panel, ex, H, market_mood, out_dir, run_kind):
     vfirst = (vspike >= SPIKE_X) & ~(vspike_prev.fillna(0) >= SPIKE_X)
 
     pats = patterns.build(m, per["short"]["t"].index)    # chart patterns & market structure, display only
-    entries = patterns.entry_labels(m, per["short"]["t"].index, pats)   # chasing / quiet entry, display only
+    entries = patterns.entry_labels(m, per["short"]["t"].index)   # Chasing label (ranks Buys lower: analyze.CHASE_PENALTY)
     stocks = []
     for sym in per["short"]["t"].index:
         p = pt.loc[sym]

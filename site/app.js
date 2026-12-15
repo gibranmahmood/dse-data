@@ -322,13 +322,11 @@
     const bull = ps.filter(p => p.sig === "bull").length, bear = ps.filter(p => p.sig === "bear").length;
     return bull > bear ? ["bull", "Patterns: bullish"] : bear > bull ? ["bear", "Patterns: bearish"] : ["neutral", "Patterns: mixed"];
   }
-  // Entry timing beside the tag (patterns.entry_labels, backtested): don't buy right after a loud jump; a calm day with a bullish setup is a good entry
+  // Chasing beside the tag (patterns.chasing_wide, backtested): a loud jump today; such Buys are ranked lower
   function entryFlag(r) {
     const e = r.entry, v = r.s && r.s.verdict;
-    if (!e || (e.lab === "quiet" && v === "Sell")) return null;
-    return e.lab === "chasing"
-      ? h("span", { class: "entryflag chase", title: e.text }, "⚠ Chasing · wait for a dip")
-      : h("span", { class: "entryflag quiet", title: e.text }, "✓ Quiet entry");
+    if (!e || e.lab !== "chasing") return null;
+    return h("span", { class: "entryflag chase", title: e.text }, v === "Buy" ? "⚠ Chasing · ranked lower" : "⚠ Chasing");
   }
   // The strip on top of every share card: overall lean, the newest patterns, and what the first one means
   function patBar(r, max = 3, line = true) {
