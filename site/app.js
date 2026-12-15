@@ -311,6 +311,38 @@
     const a = spFlag(r), b = smFlag(r), c = rtFlag(r);
     return a || b || c ? h("span", { class: "flowflags" }, a, b, c) : null;
   }
+  // Chart patterns & market structure on the latest prices (analysis/patterns.py). Display only: not a tag rule or model input.
+  const PAT_SIG = { bull: ["▲", "bullish"], bear: ["▼", "bearish"], neutral: ["◆", "neutral"] };
+  const patWhen = p => p.status === "confirmed" ? (p.ago === 0 ? "today" : `${p.ago}d ago`) : "forming";
+  function patChip(p) {
+    return h("span", { class: `patchip p-${p.sig}${p.status === "forming" ? " forming" : ""}`, title: `${p.name} (${PAT_SIG[p.sig][1]}): ${p.text}` },
+      `${PAT_SIG[p.sig][0]} ${p.name} · ${patWhen(p)}`);
+  }
+  function patLean(ps) {
+    const bull = ps.filter(p => p.sig === "bull").length, bear = ps.filter(p => p.sig === "bear").length;
+    return bull > bear ? ["bull", "Patterns: bullish"] : bear > bull ? ["bear", "Patterns: bearish"] : ["neutral", "Patterns: mixed"];
+  }
+  // The strip on top of every share card: overall lean, the newest patterns, and what the first one means
+  function patBar(r, max = 3, line = true) {
+    const ps = r.pat || [];
+    if (!ps.length) return null;
+    const [k, lbl] = patLean(ps);
+    return h("div", { class: "patbar" },
+      h("div", { class: "patchips" }, h("span", { class: "patlean p-" + k }, lbl), ...ps.slice(0, max).map(patChip),
+        ps.length > max ? h("span", { class: "small muted" }, `+${ps.length - max} more`) : null),
+      line ? h("div", { class: "patread small" }, h("b", { class: ps[0].sig === "bull" ? "up" : ps[0].sig === "bear" ? "down" : "" }, ps[0].name + ": "), ps[0].text) : null);
+  }
+  function patCard(r) {
+    const ps = r.pat || [];
+    return h("div", { class: "card", style: "grid-column:1 / -1" }, h("h3", null, "Chart patterns & market structure"),
+      ps.length ? h("div", null, h("div", { class: "patchips", style: "margin-bottom:8px" }, h("span", { class: "patlean p-" + patLean(ps)[0] }, patLean(ps)[1])),
+        h("ul", { class: "patlist" }, ps.map(p => h("li", null, patChip(p), h("div", { class: "small" }, p.text)))))
+        : h("div", { class: "small muted" }, "No clear classic pattern, structure break or liquidity sweep right now."),
+      h("div", { class: "small muted", style: "margin-top:8px" },
+        "▲ bullish · ▼ bearish · ◆ neutral. Confirmed = price closed beyond the trigger level in the last 10 sessions (BOS / ChoCh: last 5); " +
+        "forming = the shape is there and the price is within 6% of its trigger, so watch it. Found automatically from swing highs and lows; " +
+        "display only, not part of the tag or the ranking, and not yet tested for an edge on DSE. A break on heavy volume is more believable."));
+  }
   // One line on the pick card saying what the flags mean for this share
   function flowLine(r) {
     const m = r.sm, t = r.rt, sp = r.spring, bits = [];
@@ -612,6 +644,7 @@
     const o = r.s;
     const lines = (side === "sell" ? o.caution : o.why).slice(0, 2);
     return h("div", { class: "pick", tabindex: 0, onclick: () => go(r.sym), onkeydown: e => e.key === "Enter" && go(r.sym) },
+      patBar(r),
       h("div", { class: "top" },
         h("div", { class: "rank" }, pos, move(o)),
         h("div", { class: "name" }, h("div", null, h("span", { class: "sym" }, r.sym), " ", badge(o.verdict), " ", breakFlag(r), " ", flowFlags(r)),
@@ -629,6 +662,7 @@
   function miniRow(r) {
     const o = r.s;
     return h("div", { class: "mini", onclick: () => go(r.sym) },
+      patBar(r, 2, false),
       h("div", null, h("span", { class: "sym" }, r.sym), " ", h("span", { class: "muted small" }, `${num(r.close)} · TP ${pct(o.hit)} / stop ${pct(o.stop_p)} · ${o.phase}`)),
       h("div", null, badge(o.verdict), " ", breakFlag(r), " ", flowFlags(r)), bs(o));
   }
@@ -937,6 +971,7 @@
   function quickCard(r) {
     const o = r.s;
     return h("div", { class: "qcard", onclick: () => go(r.sym) },
+      patBar(r),
       h("div", { class: "head" }, h("div", null, h("b", { style: "font-size:16px" }, r.sym), " ", badge(o.verdict), " ", rankChip(r), " ", breakFlag(r), " ", flowFlags(r), " ",
         h("span", { class: "muted small" }, `${r.sector} · Cat ${r.cat}`)),
         h("div", { class: "num", style: "display:flex;align-items:center;gap:8px" }, h("b", null, num(r.close)), h("span", { class: "small " + (r.chg >= 0 ? "up" : "down") }, spct(r.chg)), starBtn(r.sym))),
@@ -1541,6 +1576,7 @@
       const why = o.verdict === "Buy" ? "Seasonal habit and today's Buy tag agree: the strongest case."
         : "Seasonal habit only; today's tag is Neutral, so wait for a better entry or a Buy tag.";
       return h("div", { class: "card bet " + (o.verdict === "Buy" ? "bet-buy" : ""), onclick: () => go(x.sym) },
+        patBar(x.r, 2, false),
         h("div", { class: "bet-hd" }, h("span", { class: "rank" }, "#" + (i + 1)), h("b", null, x.sym), badge(o.verdict), labChip(hb.lab)),
         h("div", { class: "small muted" }, x.r.sector + " · Tk " + num(x.z.turn, 1) + " mn a day"),
         h("div", { class: "bet-big up" }, spct(hb.avg, 1), h("span", { class: "small muted" }, ` average ${MN}, up ${hb.up} of ${hb.n} years`)),
@@ -1787,6 +1823,7 @@
     const legTxt = d.leg === 1 ? "Rising" : d.leg === -1 ? "Falling" : "No clear swing";
     const out = h("div", null,
       h("a", { class: "back", href: "#top", onclick: e => { if (history.length > 1) { e.preventDefault(); history.back(); } } }, "← Back"),
+      patBar(d, 4),
       h("div", { class: "hero" },
         h("div", null, h("h1", null, d.sym, " ", starBtn(d.sym)), h("div", { class: "muted" }, `${d.sector} · Category ${d.cat}`), h("div", null, breakFlag(d), " ", flowFlags(d), " ", tags(d))),
         h("div", { style: "text-align:right" }, h("div", { class: "price num" }, num(d.close)), h("div", { class: d.chg >= 0 ? "up" : "down" }, spct(d.chg) + " today"))),
@@ -1799,6 +1836,7 @@
           h("div", { style: "display:flex;gap:22px;flex-wrap:wrap" }, moveStat(o), confStat(o), stat("rank", `${o.rank} / ${S.summary.universe}`))),
         tagPanel(o)),
       h("div", { style: "margin-top:12px" }, planCard(d)),
+      h("div", { class: "grid two", style: "margin-top:12px" }, patCard(d)),
       h("h2", null, "The journey so far, and the expected path"),
       rangeBtns,
       h("div", { class: "legend" },

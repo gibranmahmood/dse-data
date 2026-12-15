@@ -628,3 +628,19 @@ tr.hl td { font-weight: 700; background: var(--surface-2); }
   .fab-search { display: grid; place-items: center; position: fixed; right: 16px; bottom: 18px; z-index: 20; width: 52px; height: 52px; border-radius: 50%;
     border: none; background: var(--accent); color: #fff; font-size: 24px; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
 }
+
+/* Chart patterns strip on top of share cards (analysis/patterns.py) */
+.patbar { margin: -2px 0 8px; padding-bottom: 7px; border-bottom: 1px dashed var(--grid); }
+.patchips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.patchip, .patlean { display: inline-block; font-size: 11.5px; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.patchip.p-bull { color: var(--buy-ink); background: var(--buy-wash); border-color: var(--buy); }
+.patchip.p-bear { color: var(--sell-ink); background: var(--sell-wash); border-color: var(--sell); }
+.patchip.p-neutral { color: var(--ink-2); border-color: var(--muted); }
+.patchip.forming { border-style: dashed; background: transparent; }
+.patlean { font-weight: 700; border-color: transparent; color: #fff; }
+.patlean.p-bull { background: var(--buy-strong); }
+.patlean.p-bear { background: var(--sell-strong); }
+.patlean.p-neutral { background: var(--muted); }
+.patread { margin-top: 4px; color: var(--ink-2); }
+.patlist { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.patlist li .small { margin-top: 2px; }

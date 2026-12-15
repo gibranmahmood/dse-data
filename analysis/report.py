@@ -7,7 +7,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from . import model as M, sectorflow
+from . import model as M, patterns, sectorflow
 from .features import HORIZONS, MODEL_ANGLES
 
 TYPE_LABEL = {"cycler": "Steady cycler", "trender": "Trender", "junk": "Operator / junk",
@@ -629,6 +629,7 @@ def build(m, panel, ex, H, market_mood, out_dir, run_kind):
     _, _, vspike_prev = spike(-2)
     vfirst = (vspike >= SPIKE_X) & ~(vspike_prev.fillna(0) >= SPIKE_X)
 
+    pats = patterns.build(m, per["short"]["t"].index)    # chart patterns & market structure, display only
     stocks = []
     for sym in per["short"]["t"].index:
         p = pt.loc[sym]
@@ -651,7 +652,7 @@ def build(m, panel, ex, H, market_mood, out_dir, run_kind):
             "vspike_prev": _r(vspike_prev.get(sym), 2), "vfirst": bool(vfirst.get(sym, False)),
             "vol": _r(m.volume[sym].iloc[-1], 0),
             "sm": sm_info(p), "rt": rt_info(p, close_raw[sym], dates), "spring": spring_info(p, close_raw[sym], dates),
-            "brk": brk_info(p, close_raw[sym], dates), "res": res_info(p, close_raw[sym]), "sup": sup_info(p, close_raw[sym]),
+            "pat": pats.get(sym, []), "brk": brk_info(p, close_raw[sym], dates), "res": res_info(p, close_raw[sym]), "sup": sup_info(p, close_raw[sym]),
             "spark": [_r(v, 2) for v in m.close[sym].iloc[-40:].values],
             "s": horizon_row("short", sym),
         })
