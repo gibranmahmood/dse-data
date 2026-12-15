@@ -322,6 +322,14 @@
     const bull = ps.filter(p => p.sig === "bull").length, bear = ps.filter(p => p.sig === "bear").length;
     return bull > bear ? ["bull", "Patterns: bullish"] : bear > bull ? ["bear", "Patterns: bearish"] : ["neutral", "Patterns: mixed"];
   }
+  // Entry timing beside the tag (patterns.entry_labels, backtested): don't buy right after a loud jump; a calm day with a bullish setup is a good entry
+  function entryFlag(r) {
+    const e = r.entry, v = r.s && r.s.verdict;
+    if (!e || (e.lab === "quiet" && v === "Sell")) return null;
+    return e.lab === "chasing"
+      ? h("span", { class: "entryflag chase", title: e.text }, "⚠ Chasing · wait for a dip")
+      : h("span", { class: "entryflag quiet", title: e.text }, "✓ Quiet entry");
+  }
   // The strip on top of every share card: overall lean, the newest patterns, and what the first one means
   function patBar(r, max = 3, line = true) {
     const ps = r.pat || [];
@@ -647,7 +655,7 @@
       patBar(r),
       h("div", { class: "top" },
         h("div", { class: "rank" }, pos, move(o)),
-        h("div", { class: "name" }, h("div", null, h("span", { class: "sym" }, r.sym), " ", badge(o.verdict), " ", breakFlag(r), " ", flowFlags(r)),
+        h("div", { class: "name" }, h("div", null, h("span", { class: "sym" }, r.sym), " ", badge(o.verdict), " ", entryFlag(r), " ", breakFlag(r), " ", flowFlags(r)),
           h("div", { class: "meta" }, `${r.sector} · Category ${r.cat}`), h("div", null, phaseChip(o), " ", tags(r))),
         h("div", { class: "price" }, h("b", null, num(r.close)), h("span", { class: "small " + (r.chg >= 0 ? "up" : "down") }, spct(r.chg))),
         starBtn(r.sym)),
@@ -664,7 +672,7 @@
     return h("div", { class: "mini", onclick: () => go(r.sym) },
       patBar(r, 2, false),
       h("div", null, h("span", { class: "sym" }, r.sym), " ", h("span", { class: "muted small" }, `${num(r.close)} · TP ${pct(o.hit)} / stop ${pct(o.stop_p)} · ${o.phase}`)),
-      h("div", null, badge(o.verdict), " ", breakFlag(r), " ", flowFlags(r)), bs(o));
+      h("div", null, badge(o.verdict), " ", entryFlag(r), " ", breakFlag(r), " ", flowFlags(r)), bs(o));
   }
 
   // ---------- Top picks
@@ -972,7 +980,7 @@
     const o = r.s;
     return h("div", { class: "qcard", onclick: () => go(r.sym) },
       patBar(r),
-      h("div", { class: "head" }, h("div", null, h("b", { style: "font-size:16px" }, r.sym), " ", badge(o.verdict), " ", rankChip(r), " ", breakFlag(r), " ", flowFlags(r), " ",
+      h("div", { class: "head" }, h("div", null, h("b", { style: "font-size:16px" }, r.sym), " ", badge(o.verdict), " ", entryFlag(r), " ", rankChip(r), " ", breakFlag(r), " ", flowFlags(r), " ",
         h("span", { class: "muted small" }, `${r.sector} · Cat ${r.cat}`)),
         h("div", { class: "num", style: "display:flex;align-items:center;gap:8px" }, h("b", null, num(r.close)), h("span", { class: "small " + (r.chg >= 0 ? "up" : "down") }, spct(r.chg)), starBtn(r.sym))),
       h("div", { class: "qgrid" },
@@ -1577,7 +1585,7 @@
         : "Seasonal habit only; today's tag is Neutral, so wait for a better entry or a Buy tag.";
       return h("div", { class: "card bet " + (o.verdict === "Buy" ? "bet-buy" : ""), onclick: () => go(x.sym) },
         patBar(x.r, 2, false),
-        h("div", { class: "bet-hd" }, h("span", { class: "rank" }, "#" + (i + 1)), h("b", null, x.sym), badge(o.verdict), labChip(hb.lab)),
+        h("div", { class: "bet-hd" }, h("span", { class: "rank" }, "#" + (i + 1)), h("b", null, x.sym), badge(o.verdict), entryFlag(x.r), labChip(hb.lab)),
         h("div", { class: "small muted" }, x.r.sector + " · Tk " + num(x.z.turn, 1) + " mn a day"),
         h("div", { class: "bet-big up" }, spct(hb.avg, 1), h("span", { class: "small muted" }, ` average ${MN}, up ${hb.up} of ${hb.n} years`)),
         h("div", { class: "small" }, `${MN} in past years — ${yrsTxt(hb)}${mkLine(hb)}.`),
@@ -1825,12 +1833,13 @@
       h("a", { class: "back", href: "#top", onclick: e => { if (history.length > 1) { e.preventDefault(); history.back(); } } }, "← Back"),
       patBar(d, 4),
       h("div", { class: "hero" },
-        h("div", null, h("h1", null, d.sym, " ", starBtn(d.sym)), h("div", { class: "muted" }, `${d.sector} · Category ${d.cat}`), h("div", null, breakFlag(d), " ", flowFlags(d), " ", tags(d))),
+        h("div", null, h("h1", null, d.sym, " ", starBtn(d.sym)), h("div", { class: "muted" }, `${d.sector} · Category ${d.cat}`), h("div", null, entryFlag(d), " ", breakFlag(d), " ", flowFlags(d), " ", tags(d))),
         h("div", { style: "text-align:right" }, h("div", { class: "price num" }, num(d.close)), h("div", { class: d.chg >= 0 ? "up" : "down" }, spct(d.chg) + " today"))),
       h("div", { class: "grid two" },
         h("div", { class: "card decision" },
           h("div", { class: "dh" }, h("div", null, h("h3", null, `Next month · until ${SELLBY()}`), h("div", { class: "small muted" }, `Take-profit ${spct(o.target_dist)} · stop ${spct(-o.stop_dist)} · up to 20 trading days`)), badge(o.verdict)),
           expBlock(o, d),
+          d.entry && entryFlag(d) ? h("div", { class: "small entryline " + d.entry.lab }, entryFlag(d), " ", d.entry.text) : null,
           h("div", null, phaseChip(o)), h("div", { class: "journey" }, o.journey),
           bs(o, true),
           h("div", { style: "display:flex;gap:22px;flex-wrap:wrap" }, moveStat(o), confStat(o), stat("rank", `${o.rank} / ${S.summary.universe}`))),

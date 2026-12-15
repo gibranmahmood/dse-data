@@ -630,6 +630,7 @@ def build(m, panel, ex, H, market_mood, out_dir, run_kind):
     vfirst = (vspike >= SPIKE_X) & ~(vspike_prev.fillna(0) >= SPIKE_X)
 
     pats = patterns.build(m, per["short"]["t"].index)    # chart patterns & market structure, display only
+    entries = patterns.entry_labels(m, per["short"]["t"].index, pats)   # chasing / quiet entry, display only
     stocks = []
     for sym in per["short"]["t"].index:
         p = pt.loc[sym]
@@ -652,7 +653,7 @@ def build(m, panel, ex, H, market_mood, out_dir, run_kind):
             "vspike_prev": _r(vspike_prev.get(sym), 2), "vfirst": bool(vfirst.get(sym, False)),
             "vol": _r(m.volume[sym].iloc[-1], 0),
             "sm": sm_info(p), "rt": rt_info(p, close_raw[sym], dates), "spring": spring_info(p, close_raw[sym], dates),
-            "pat": pats.get(sym, []), "brk": brk_info(p, close_raw[sym], dates), "res": res_info(p, close_raw[sym]), "sup": sup_info(p, close_raw[sym]),
+            "pat": pats.get(sym, []), "entry": entries.get(sym), "brk": brk_info(p, close_raw[sym], dates), "res": res_info(p, close_raw[sym]), "sup": sup_info(p, close_raw[sym]),
             "spark": [_r(v, 2) for v in m.close[sym].iloc[-40:].values],
             "s": horizon_row("short", sym),
         })

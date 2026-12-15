@@ -644,3 +644,10 @@ tr.hl td { font-weight: 700; background: var(--surface-2); }
 .patread { margin-top: 4px; color: var(--ink-2); }
 .patlist { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .patlist li .small { margin-top: 2px; }
+
+/* Entry timing beside the tag (patterns.entry_labels) */
+.entryflag { display: inline-block; font-size: 12px; font-weight: 700; line-height: 1.5; padding: 0 8px; border-radius: 999px; white-space: nowrap; border: 1.5px solid; }
+.entryflag.chase { color: #8a5a00; background: #fff3d6; border-color: #e0a000; }
+.entryflag.quiet { color: var(--buy-ink); background: var(--buy-wash); border-color: var(--buy); }
+:root[data-theme="dark"] .entryflag.chase { color: #ffd27a; background: #3a2a08; }
+.entryline { margin: 8px 0; }
