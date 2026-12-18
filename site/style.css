@@ -663,3 +663,5 @@ nav.tabs a.nav-bottom.on { background: var(--bottom); color: #fff; }
 .bview .bbar i { position: absolute; top: -2px; width: 4px; height: 12px; border-radius: 2px; background: var(--bottom); }
 .bview tr.btop td { background: color-mix(in srgb, var(--bottom) 7%, transparent); }
 .bview .bline { margin: 6px 0 8px; padding: 6px 10px; border-radius: 8px; background: var(--bottom-wash); border-left: 3px solid var(--bottom); }
+.bview .bline .bbar { width: 56px; background: color-mix(in srgb, var(--bottom) 22%, transparent); }
+.bview .bbar { background: color-mix(in srgb, var(--bottom) 22%, transparent); }
