@@ -646,7 +646,7 @@
       h("div", { class: "chips small" }, ORDER.filter(k => v[k]).map(k => h("span", null, badge(k), " ", v[k]))));
   }
 
-  function pickCard(r, pos, side) {
+  function pickCard(r, pos, side, extra) {
     const o = r.s;
     const lines = (side === "sell" ? o.caution : o.why).slice(0, 2);
     return h("div", { class: "pick", tabindex: 0, onclick: () => go(r.sym), onkeydown: e => e.key === "Enter" && go(r.sym) },
@@ -657,6 +657,7 @@
           h("div", { class: "meta" }, `${r.sector} · Category ${r.cat}`), h("div", null, phaseChip(o), " ", tags(r))),
         h("div", { class: "price" }, h("b", null, num(r.close)), h("span", { class: "small " + (r.chg >= 0 ? "up" : "down") }, spct(r.chg))),
         starBtn(r.sym)),
+      extra || null,
       pathChart(r),
       expBlock(o, r),
       h("div", { class: "tagwhy small" }, o.tag_why),
@@ -1391,6 +1392,7 @@
         .map((c, i) => h("th", { class: [2, 4, 5, 7, 8, 9].includes(i) ? "r" : "" }, c)))),
       h("tbody", null, rows.map(row))));
     const top = L.slice(0, B.top), rest = L.slice(B.top);
+    const bySym = Object.fromEntries(S.summary.stocks.map(r => [r.sym, r]));
     return h("div", { class: "bview" },
       h("h1", null, "Bottom picks"),
       h("p", { class: "sub" }, `Shares at rock bottom that usually bounce back: today's top ${B.top}, as of ${Charts.fmtDate(B.asof)}. ` +
@@ -1401,7 +1403,13 @@
       h("div", { class: "note" }, h("b", null, "Not a proven edge. "),
         "In a study of Oct 2025 – Sep 2026, bottom shares as a group did worse than the average share over the next 3 months (even with the bounce habit); the ones already turning up did about as well as the market. " +
         "Among the site's own Buy calls (Sep – Dec 2026), bottom shares did better than other Buys, which is why Buy tags come first, but that is only a few months of data."),
-      top.length ? table(top) : h("div", { class: "note" }, "No share is on the bottom list today."),
+      top.length ? h("div", { class: "picks" }, top.map(b => {
+        const r = bySym[b.sym];
+        const info = h("div", { class: "bline small" }, pos(b.pos), ` of 2-year range (${num(b.range_lo)} – ${num(b.range_hi)}) · `,
+          h("b", null, `${b.rebounds} past bounces`), `, avg ${spct(b.avg_up, 0)} · `,
+          b.turning ? h("span", { class: "bturn" }, "▲ Turning up") : h("span", { class: "muted" }, "not turning yet"));
+        return r ? pickCard(r, b.rank, "buy", info) : null;
+      })) : h("div", { class: "note" }, "No share is on the bottom list today."),
       h("p", { class: "small", style: "margin-top:8px" }, h("a", { href: "#bport" }, "Bottom portfolio: what buying this list every day would have made →")),
       rest.length ? h("details", { class: "card", style: "margin-top:12px" }, h("summary", null, `The rest of today's list (${rest.length} more)`), table(rest)) : null);
   }
