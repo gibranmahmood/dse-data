@@ -1254,25 +1254,34 @@
 
   // ---------- Top-3 portfolio: what if the top 3 picks were bought every day and sold at the month's best price
   const PSETS_ALL = [["top1", "Top 1", "--s4"], ["top3", "Top 3", "--s1"], ["top5", "Top 5", "--s2"], ["top10", "Top 10", "--s3"]];
-  async function viewPortfolio(arg) {
-    if (!S.port) {
-      const res = await fetch("data/portfolio.json", { cache: "no-cache" });
-      if (!res.ok) return h("div", { class: "note" }, "The portfolio isn't available yet. It appears after the next site update.");
-      S.port = await res.json();
+  const PCFG = {
+    portfolio: { file: "data/portfolio.json", cache: "port", hash: "portfolio", setKey: "pset", title: "Portfolio", chart: "Portfolio profit",
+      intro: "What if you bought the site's top picks every day and sold each one at its best price within the next month? Pick a portfolio size:",
+      liveNote: "The Live record page shows the same picks traded with their take-profit and stop.", csv: "data/portfolio.csv" },
+    bottom: { file: "data/bottom.json", cache: "bot", hash: "bport", setKey: "bset", title: "Bottom portfolio", chart: "Bottom portfolio profit",
+      intro: "What if you bought the top of the Bottom picks list every day (shares at the bottom of their 2-year range that have bounced 20%+ at least twice before) and sold each one at its best price within the next month? Pick a portfolio size:",
+      liveNote: "The Bottom picks page shows today's list and how it is chosen.", csv: "data/bottom_portfolio.csv" },
+  };
+  async function viewPortfolio(arg, cfg = PCFG.portfolio) {
+    if (!S[cfg.cache]) {
+      const res = await fetch(cfg.file, { cache: "no-cache" });
+      if (!res.ok) return h("div", { class: "note" }, `The ${cfg.title.toLowerCase()} isn't available yet. It appears after the next site update.`);
+      S[cfg.cache] = await res.json();
     }
-    if (!S.port.sets) return h("div", { class: "note" }, "The portfolio is being rebuilt. Please refresh in a few minutes.");
-    const PSETS = PSETS_ALL.filter(x => S.port.sets[x[0]]);   // only sets this build has
-    const key = PSETS.some(x => x[0] === arg) ? arg : (S.pset || "top3");
-    S.pset = key;
+    const DATA = S[cfg.cache];
+    if (!DATA.sets) return h("div", { class: "note" }, `The ${cfg.title.toLowerCase()} is being rebuilt. Please refresh in a few minutes.`);
+    const PSETS = PSETS_ALL.filter(x => DATA.sets[x[0]]);   // only sets this build has
+    const key = PSETS.some(x => x[0] === arg) ? arg : (S[cfg.setKey] || "top3");
+    S[cfg.setKey] = key;
     const [, label, colorVar] = PSETS.find(x => x[0] === key);
     const n = +key.slice(3);
-    const SRC = S.port.sets;
+    const SRC = DATA.sets;
     const P = SRC[key], T = P.totals;
     const bdt = x => (x == null ? "–" : "Tk " + Math.round(x).toLocaleString("en-IN"));
     const sbdt = x => (x == null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + "Tk " + Math.abs(Math.round(x)).toLocaleString("en-IN"));
     const cls = x => (x == null ? "" : x >= 0 ? "up" : "down");
     const segBtns = h("div", { class: "pseg", role: "tablist", "aria-label": "Portfolio size" },
-      PSETS.map(([k, l, c]) => h("a", { href: "#portfolio/" + k, role: "tab", "aria-selected": String(k === key), class: k === key ? "on" : "",
+      PSETS.map(([k, l, c]) => h("a", { href: `#${cfg.hash}/` + k, role: "tab", "aria-selected": String(k === key), class: k === key ? "on" : "",
         style: `--pc:var(${c})` }, l)));
     const compare = h("div", { class: "tbl-wrap" }, h("table", null,
       h("thead", null, h("tr", null, ["Portfolio", "Split of Tk 1,00,000", "Lots", "Profit", "Return", "In profit", "Cash needed", "Return on cash"]
@@ -1280,14 +1289,15 @@
       h("tbody", null, PSETS.map(([k, l, c]) => {
         const t = SRC[k].totals, am = Object.values(SRC[k].amounts);
         const split = am.length === 1 ? "all on pick #1" : new Set(am).size === 1 ? `${bdt(am[0])} each` : am.map(a => Math.round(a / 1000) + "k").join(" / ");
-        return h("tr", { class: k === key ? "pcur" : "", style: `--pc:var(${c})`, onclick: () => { location.hash = "#portfolio/" + k; } },
+        return h("tr", { class: k === key ? "pcur" : "", style: `--pc:var(${c})`, onclick: () => { location.hash = `#${cfg.hash}/` + k; } },
           h("td", null, h("span", { class: "pdot" }), h("b", null, l)), h("td", { class: "small" }, split),
           h("td", { class: "r" }, String(t.lots || 0)), h("td", { class: "r " + cls(t.profit) }, sbdt(t.profit)),
           h("td", { class: "r " + cls(t.ret) }, spct(t.ret, 1)), h("td", { class: "r" }, t.lots ? `${t.wins} of ${t.lots}` : "–"),
           h("td", { class: "r" }, bdt(t.peak_cash)), h("td", { class: "r " + cls(t.peak_ret) }, spct(t.peak_ret, 1)));
       }))));
-    const head = [h("h1", null, "Portfolio"),
-      h("p", { class: "sub" }, "What if you bought the site's top picks every day and sold each one at its best price within the next month? Pick a portfolio size:"),
+    const src = DATA.source_days;
+    const head = [h("h1", null, cfg.title),
+      h("p", { class: "sub" }, cfg.intro),
       segBtns];
     if (!P.days.length) return h("div", { class: "pview", style: `--pc:var(${colorVar})` }, head, h("div", { class: "note" }, "No saved picks yet."));
     const am = Object.values(P.amounts);
@@ -1319,7 +1329,10 @@
         `Shown: ${Charts.fmtDate(T.first)} to ${Charts.fmtDate(T.last)}.`),
       h("div", { class: "note" }, h("b", null, "Best case, in hindsight. "),
         "Nobody knows the month's top in advance, so this is the most these picks could have made, not what you would really get. " +
-        "The Live record page shows the same picks traded with their take-profit and stop."),
+        cfg.liveNote),
+      src ? h("p", { class: "small muted", style: "margin-top:6px" },
+        `Where each day's list came from: ${src.reconstructed} days before the site saved tags (walk-forward tag, the model as it stood that day), ` +
+        `${src.backfilled} days from the tags the site saved, filled in after the fact (this page didn't exist yet), ${src.live} days live.`) : null,
       h("div", { class: "grid tiles ptiles", style: "margin-top:12px" },
         tile("Total bought", bdt(T.invested), `${T.days} days · ${T.lots} lots`),
         tile("Total sold for", bdt(T.proceeds), `held ${num(T.avg_days, 1)} days on average`),
@@ -1336,7 +1349,7 @@
       h("h2", null, "Day by day"),
       h("p", { class: "sub" }, `Newest first. Open a day to see its ${n === 1 ? "lot" : n + " lots"}; click a lot for the share's page. A new day is added once it is ${T.buffer} days old.`),
       P.days.map((d, i) => dayCard(d, i === 0)),
-      h("p", { class: "small muted", style: "margin-top:6px" }, "Prices are corrected for bonus shares and dividends. The full lot-by-lot record is in data/portfolio.csv in the repository."));
+      h("p", { class: "small muted", style: "margin-top:6px" }, `Prices are corrected for bonus shares and dividends. The full lot-by-lot record is in ${cfg.csv} in the repository.`));
     requestAnimationFrame(() => {
       const c = P.curve, pos = Object.fromEntries(c.dates.map((d, i) => [d, i]));
       const align = k => {                       // other sets on this set's dates
@@ -1347,13 +1360,50 @@
         return v;
       };
       Charts.line(chart, {
-        dates: c.dates, height: 260, label: "Portfolio profit", endLabels: true, zero: true,
+        dates: c.dates, height: 260, label: cfg.chart, endLabels: true, zero: true,
         yFormat: v => (Math.abs(v) >= 1000 ? Math.round(v / 1000) + "k" : Math.round(v)),
         series: PSETS.map(([k, l, cv]) => ({ name: l, values: k === key ? c.realized : align(k), color: css(cv), width: k === key ? 3 : 1.5,
           dash: k === key ? null : "4 3", fmt: v => sbdt(v) })),
       });
     });
     return out;
+  }
+
+  // ---------- Bottom picks: shares at the bottom of their 2-year range with a habit of bouncing back (analysis/bottom.py)
+  async function viewBottom() {
+    if (!S.bot) {
+      const res = await fetch("data/bottom.json", { cache: "no-cache" });
+      if (!res.ok) return h("div", { class: "note" }, "Bottom picks aren't available yet. They appear after the next site update.");
+      S.bot = await res.json();
+    }
+    const B = S.bot, R = B.rules || {}, L = B.list || [];
+    const pos = p => h("span", null, h("span", { class: "bbar", title: "Where today's price sits in its 2-year range" }, h("i", { style: `left:calc(${Math.min(1, Math.max(0, p || 0)) * 100}% - 2px)` })), pct(p));
+    const row = r => h("tr", { class: r.rank <= B.top ? "btop" : "", onclick: () => go(r.sym) },
+      h("td", null, "#" + r.rank), h("td", null, h("b", null, r.sym), " ", badge(r.verdict), h("div", { class: "small muted" }, `${r.sector} · ${r.cat}`)),
+      h("td", { class: "r" }, num(r.price)), h("td", null, pos(r.pos), h("div", { class: "small muted" }, `${num(r.range_lo)} – ${num(r.range_hi)}`)),
+      h("td", { class: "r" }, String(r.rebounds)), h("td", { class: "r" }, spct(r.avg_up, 0)),
+      h("td", null, r.turning ? h("span", { class: "bturn" }, "▲ Turning up") : h("span", { class: "muted" }, "Not yet"),
+        h("div", { class: "small muted" }, `${spct(r.up20, 1)} off 20-day low`)),
+      h("td", { class: "r" }, r.site_rank ? "#" + r.site_rank : "–"),
+      h("td", { class: "r g" }, num(r.take_profit)), h("td", { class: "r down" }, num(r.stop)), h("td", null, r.sell_by ? Charts.fmtDate(r.sell_by) : "–"));
+    const table = rows => h("div", { class: "tbl-wrap" }, h("table", null,
+      h("thead", null, h("tr", null, ["#", "Share", "Price", "In 2-year range", "Past bounces", "Avg bounce", "Now", "Site rank", "Take-profit", "Stop", "Sell by"]
+        .map((c, i) => h("th", { class: [2, 4, 5, 7, 8, 9].includes(i) ? "r" : "" }, c)))),
+      h("tbody", null, rows.map(row))));
+    const top = L.slice(0, B.top), rest = L.slice(B.top);
+    return h("div", { class: "bview" },
+      h("h1", null, "Bottom picks"),
+      h("p", { class: "sub" }, `Shares at rock bottom that usually bounce back: today's top ${B.top}, as of ${Charts.fmtDate(B.asof)}. ` +
+        `A share is on the list when its price is in the bottom ${pct(R.bottom)} of its 2-year range and it has bounced ${pct(R.rebound)}+ within ${R.rebound_days} sessions ` +
+        `at least ${R.min_rebounds} times before (a swing low, then a ${pct(R.rebound)} rise). It also needs Tk ${R.min_turnover} mn+ turnover a day, a price of Tk ${R.min_price}+, and a tag that isn't Sell.`),
+      h("p", { class: "sub" }, "Order: Buy tags first, then Neutral; within each, shares already turning up (above their 10-day average and higher than a week ago) first, then the site's lead. " +
+        "Take-profit, stop and sell-by are the site's usual 1-month plan for the share."),
+      h("div", { class: "note" }, h("b", null, "Not a proven edge. "),
+        "In a study of Oct 2025 – Sep 2026, bottom shares as a group did worse than the average share over the next 3 months (even with the bounce habit); the ones already turning up did about as well as the market. " +
+        "Among the site's own Buy calls (Sep – Dec 2026), bottom shares did better than other Buys, which is why Buy tags come first, but that is only a few months of data."),
+      top.length ? table(top) : h("div", { class: "note" }, "No share is on the bottom list today."),
+      h("p", { class: "small", style: "margin-top:8px" }, h("a", { href: "#bport" }, "Bottom portfolio: what buying this list every day would have made →")),
+      rest.length ? h("details", { class: "card", style: "margin-top:12px" }, h("summary", null, `The rest of today's list (${rest.length} more)`), table(rest)) : null);
   }
 
   // ---------- Volume portfolio: the Volume spike list's top 20 tracked for 10 sessions, and top 1/3/5/10 bought every day
@@ -2077,7 +2127,7 @@
   }
 
   // ---------- routing
-  const TABS = [["top", "Top picks"], ["mine", "My stocks"], ["all", "All shares"], ["sectors", "Sectors"], ["track", "Track record"], ["live", "Live record"], ["portfolio", "Portfolio"], ["vport", "Volume portfolio"], ["season", "Seasonality"], ["how", "How it works"]];
+  const TABS = [["top", "Top picks"], ["mine", "My stocks"], ["all", "All shares"], ["sectors", "Sectors"], ["track", "Track record"], ["live", "Live record"], ["bottom", "Bottom picks"], ["portfolio", "Portfolio"], ["vport", "Volume portfolio"], ["bport", "Bottom portfolio"], ["season", "Seasonality"], ["how", "How it works"]];
   async function route() {
     const hash = decodeURIComponent(location.hash.slice(1)) || "top";
     const [view, arg] = hash.split("/");
@@ -2092,6 +2142,8 @@
       else if (view === "live") node = await viewLive();
       else if (view === "portfolio") node = await viewPortfolio(arg);
       else if (view === "vport") node = await viewVolPort(arg);
+      else if (view === "bottom") node = await viewBottom();
+      else if (view === "bport") node = await viewPortfolio(arg, PCFG.bottom);
       else if (view === "how") node = viewHow();
       else if (view === "season") node = await viewSeason();
       else node = viewTop();
@@ -2167,7 +2219,7 @@
       setTheme(cur === "auto" ? "light" : cur === "light" ? "dark" : "auto", true); route();
     });
     const nav = document.querySelector("nav.tabs");
-    TABS.forEach(([v, label]) => nav.appendChild(h("a", { href: "#" + v, "data-v": v, class: v === "portfolio" ? "nav-port" : v === "vport" ? "nav-vport" : v === "season" ? "nav-season" : null }, label)));
+    TABS.forEach(([v, label]) => nav.appendChild(h("a", { href: "#" + v, "data-v": v, class: v === "portfolio" ? "nav-port" : v === "vport" ? "nav-vport" : v === "bottom" || v === "bport" ? "nav-bottom" : v === "season" ? "nav-season" : null }, label)));
     try {
       const [s, t] = await Promise.all([
         fetch("data/summary.json", { cache: "no-cache" }).then(r => r.json()),

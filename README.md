@@ -19,6 +19,7 @@ Dhaka Stock Exchange data, plus a daily scoring site built from it.
 - `data/portfolio.csv`: the **Portfolio** what-if, one row per lot (column `set`: top3 / top5 / top10): every saved day Tk 1,00,000 buys the top picks (Top 3: 40,000 / 30,000 / 30,000; Top 5: 20,000 each; Top 10: 10,000 each; whole shares at that day's close), each sold at the best day's high from 3 days after buying to one month later (hindsight best case). Days whose month isn't over yet but are 15+ days old are marked open and use the best day's high of their first 15 days. Shown on the site's **Portfolio** page.
 - `data/spike_study.csv`: the **Volume-spike study**: every day a share traded 2×+ its previous 7-session turnover and closed 5%+ up (up spikes) or 5%+ down (down spikes), split into the 1st such day and the 2nd in a row. Each is bought at the next open, and the close after 1, 5, 10 and 20 sessions, plus the highest high and lowest low within 20 sessions, are compared with any share on any day. Shown under **Top picks → Volume spike → Spike study**.
 - **Seasonality** tab (`analysis/seasonal.py`): for the running month (or any month picked), how each share did in that calendar month in every earlier year, against the whole market. Shares are labelled Strong habit (up every year and beat the market, +3%+), Good habit (up every year, +1%+), Mixed or Falls this month; the page lists the best seasonal buys (Strong/Good, not tagged Sell, Buy-tagged first), shows what each has done so far this month, and lists shares to avoid. DSE's archive only goes back to Sep 2024, so at most 2 earlier years; seasonality is not used in any ranking.
+- `data/bottom_portfolio.csv`: the **Bottom portfolio** what-if (same rules and columns as `portfolio.csv`), buying the top 1 / 3 / 5 / 10 of each day's **Bottom picks** list: shares in the bottom 15% of their 2-year range that bounced 20%+ within 60 sessions at least twice before (counted only once known), with Tk 1 mn+ daily turnover, price Tk 3+ and a tag that isn't Sell; Buy tags first, then shares already turning up, then lead. Backfilled for the last 3 months (walk-forward tags before the first saved day). Not a proven edge: as a group these shares lagged the average share (Oct 2025–Sep 2026); among the site's Buys they did better over Sep–Dec 2026.
 - `update.py`: the downloader
 - `analyze.py` + `analysis/`: the scoring pipeline
   - `prep.py`: loads the data and corrects bonus-share / dividend price drops
@@ -31,6 +32,7 @@ Dhaka Stock Exchange data, plus a daily scoring site built from it.
   - `scorecard.py`: the live record (scores every saved call with the backtest's rules)
   - `portfolio.py`: the Top 3 / 5 / 10 portfolio what-if
   - `spikes.py`: the first-spike study
+  - `bottom.py`: the Bottom picks list and Bottom portfolio
   - `seasonal.py`: seasonal habits
   - `patterns.py`: chart patterns and market structure (display only)
 - `site/`: the website (plain HTML/JS). `analyze.py` writes its data into `site/data/`.

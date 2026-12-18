@@ -28,7 +28,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from analysis import backtest, expected as E, features, model, pickrank, portfolio, prep, report, scorecard, seasonal, spikes, volport
+from analysis import backtest, bottom, expected as E, features, model, pickrank, portfolio, prep, report, scorecard, seasonal, spikes, volport
 
 SITE_DATA = "site/data"
 SIGNALS_CSV = "data/signals.csv"
@@ -38,6 +38,7 @@ SCORECARD_CSV = "data/scorecard.csv"
 PORTFOLIO_CSV = "data/portfolio.csv"
 SPIKES_CSV = "data/spike_study.csv"
 VOLPORT_CSV = "data/volume_portfolio.csv"
+BOTTOM_CSV = "data/bottom_portfolio.csv"
 BUCKETS = ([-9, 0, 0.1, 0.2, 0.3, 9], ["Below 0 (stop more likely)", "0 to +10 pts", "+10 to +20 pts", "+20 to +30 pts", "+30 pts or more"])
 
 
@@ -314,6 +315,11 @@ def main():
     vlots.to_csv(VOLPORT_CSV, index=False)
     report._dump(volport.summary(vtrack, vlots, m), f"{args.out}/volport.json")
     log(f"volume portfolio: {vtrack['date'].nunique() if len(vtrack) else 0} days tracked, {len(vlots)} lots")
+    bpicks, btoday, bfeat = bottom.build(sig, m, {d: t[["verdict", "buy", "sell"]] for d, t in tables_all.items()}, info["sector"], prep.NON_EQUITY)
+    blots = bottom.lots(bpicks, m)
+    blots.to_csv(BOTTOM_CSV, index=False)
+    report._dump(bottom.summary(bpicks, btoday, blots, m, sig, bfeat), f"{args.out}/bottom.json")
+    log(f"bottom picks: {len(btoday)} on the list today, {bpicks['date'].nunique() if len(bpicks) else 0} days, {len(blots)} lots")
     if os.environ.get("VOLPORT_DUMP"):
         pd.to_pickle({"sig": sig, "recon": {d: t["verdict"] for d, t in tables_all.items()}}, os.environ["VOLPORT_DUMP"])
     t = tables[key]
