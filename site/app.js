@@ -1260,8 +1260,9 @@
       intro: "What if you bought the site's top picks every day and sold each one at its best price within the next month? Pick a portfolio size:",
       liveNote: "The Live record page shows the same picks traded with their take-profit and stop.", csv: "data/portfolio.csv" },
     bottom: { file: "data/bottom.json", cache: "bot", hash: "bport", setKey: "bset", title: "Bottom portfolio", chart: "Bottom portfolio profit",
-      intro: "What if you bought the top of the Bottom picks list every day (shares at the bottom of their 2-year range that have bounced 20%+ at least twice before) and sold each one at its best price within the next month? Pick a portfolio size:",
-      liveNote: "The Bottom picks page shows today's list and how it is chosen.", csv: "data/bottom_portfolio.csv" },
+      intro: "What if you bought the top of the Bottom picks list every day and followed its 3-month plan: sell at +25% when it gets there, otherwise sell after 3 months, no stop-loss? Pick a portfolio size:",
+      liveNote: "The Bottom picks page shows today's list and how it is chosen.", csv: "data/bottom_portfolio.csv",
+      plan3: true },
   };
   async function viewPortfolio(arg, cfg = PCFG.portfolio) {
     if (!S[cfg.cache]) {
@@ -1307,7 +1308,7 @@
     const lotRow = r => h("tr", { onclick: () => go(r.symbol) },
       h("td", null, "#" + r.rank), h("td", null, h("b", null, r.symbol), " ", badge(r.verdict)),
       h("td", { class: "r" }, r.qty.toLocaleString("en-IN")), h("td", { class: "r" }, num(r.buy_price)), h("td", { class: "r" }, bdt(r.invested)),
-      h("td", null, Charts.fmtDate(r.best_date) + (r.status === "open" ? " (15-day)" : "")), h("td", { class: "r g" }, num(r.sell_price)),
+      h("td", null, Charts.fmtDate(r.best_date) + (cfg.plan3 ? (r.exit === "target" ? " (target)" : r.exit === "open" ? " (still held)" : " (3 months)") : r.status === "open" ? " (15-day)" : "")), h("td", { class: "r g" }, num(r.sell_price)),
       h("td", { class: "r" }, String(r.days_held)), h("td", { class: "r" }, bdt(r.proceeds)),
       h("td", { class: "r " + cls(r.profit) }, sbdt(r.profit)), h("td", { class: "r " + cls(r.ret) }, spct(r.ret, 1)));
     const dayCard = (d, open) => h("details", { class: "card pday", open: open || null },
@@ -1315,19 +1316,27 @@
         h("span", { class: "pd-date" }, Charts.fmtDate(d.date)),
         h("span", { class: "pd-syms" }, d.lots.map(l => l.symbol).join(" · ")),
         h("span", { class: "pd-inv small muted" }, bdt(d.invested)),
-        h("span", { class: "pd-pl" }, d.status === "open" ? h("span", { class: "small muted" }, "Open · 15-day best ") : null,
+        h("span", { class: "pd-pl" }, d.status === "open" ? h("span", { class: "small muted" }, cfg.plan3 ? "Open · valued at today's close " : "Open · 15-day best ") : null,
           h("span", { class: cls(d.profit) }, `${sbdt(d.profit)} (${spct(d.ret, 1)})`))),
       h("div", { class: "tbl-wrap" }, h("table", null,
-        h("thead", null, h("tr", null, ["Pick", "Share", "Shares", "Bought at", "Invested", "Best day", "Best price", "Days", "Sold for", "Profit", "Return"]
+        h("thead", null, h("tr", null, ["Pick", "Share", "Shares", "Bought at", "Invested", cfg.plan3 ? "Sold / valued" : "Best day", cfg.plan3 ? "Price" : "Best price", "Days", "Sold for", "Profit", "Return"]
           .map((c, i) => h("th", { class: [2, 3, 4, 6, 7, 8, 9, 10].includes(i) ? "r" : "" }, c)))),
         h("tbody", null, d.lots.map(lotRow)))),
+      d.status === "open" && cfg.plan3 ? h("p", { class: "small muted", style: "margin:6px 0 0" },
+        `Some lots are still held (3 months run to ${Charts.fmtDate(d.lots[0].sell_by)}); they are valued at today's close.`) :
       d.status === "open" ? h("p", { class: "small muted", style: "margin:6px 0 0" },
         `Its month isn't over yet (runs to ${Charts.fmtDate(d.lots[0].sell_by)}), so each lot uses the best price from day 3 to day ${T.buffer}.`) : null);
     const out = h("div", { class: "pview", style: `--pc:var(${colorVar})` }, ...head,
+      cfg.plan3 ? h("p", { class: "sub", style: "margin-top:12px" }, `${label}: each session, Tk 1,00,000 goes in: ${amts}, whole shares at that day's close. ` +
+        `Each lot is sold at +25% on the first day its high reaches it (from 3 sessions after buying; a share can't be sold sooner), otherwise at the close 3 months after buying. No stop-loss. Commission is not counted. ` +
+        `Finished lots: ${T.lots - (P.days.reduce((a, d) => a + d.lots.filter(l => l.status === "open").length, 0))} (${T.targets || 0} reached +25%). Lots still held are valued at today's close. ` +
+        `Shown: ${Charts.fmtDate(T.first)} to ${Charts.fmtDate(T.last)}.`) :
       h("p", { class: "sub", style: "margin-top:12px" }, `${label}: each session, Tk 1,00,000 goes in: ${amts}, whole shares at that day's close. ` +
         `Each lot is sold at the highest day's high from 3 days after buying (a share can't be sold sooner) to its sell-by date (one month). Commission is not counted. ` +
         `Days whose month is over use the best price of that month (${T.closed_days} days, final). Days whose month isn't over yet but are at least ${T.buffer} days old use the best price from day 3 to day ${T.buffer} (${T.open_days} days). ` +
         `Shown: ${Charts.fmtDate(T.first)} to ${Charts.fmtDate(T.last)}.`),
+      cfg.plan3 ? h("div", { class: "note" }, h("b", null, "A plan you could follow. "),
+        "Unlike the Portfolio page, this doesn't use hindsight: it sells at a fixed +25% target or after 3 months. Open lots can still go up or down before they are sold.") :
       h("div", { class: "note" }, h("b", null, "Best case, in hindsight. "),
         "Nobody knows the month's top in advance, so this is the most these picks could have made, not what you would really get. " +
         cfg.liveNote),
@@ -1338,17 +1347,18 @@
         tile("Total bought", bdt(T.invested), `${T.days} days · ${T.lots} lots`),
         tile("Total sold for", bdt(T.proceeds), `held ${num(T.avg_days, 1)} days on average`),
         tile("Profit", sbdt(T.profit), `${spct(T.ret, 1)} on money bought · ${T.wins} of ${T.lots} lots in profit`, cls(T.profit)),
-        tile("Finished days (1 month)", sbdt(T.closed_profit), `${T.closed_days} days, final`, cls(T.closed_profit)),
-        tile(`Open days (${T.buffer}-day best)`, sbdt(T.open_profit), `${T.open_days} days`, cls(T.open_profit)),
+        tile(cfg.plan3 ? "Sold lots" : "Finished days (1 month)", sbdt(T.closed_profit), cfg.plan3 ? `target hit or 3 months over` : `${T.closed_days} days, final`, cls(T.closed_profit)),
+        tile(cfg.plan3 ? "Still held (today's close)" : `Open days (${T.buffer}-day best)`, sbdt(T.open_profit), cfg.plan3 ? "not sold yet" : `${T.open_days} days`, cls(T.open_profit)),
         tile("Cash needed", bdt(T.peak_cash), "most money in at once, re-using sale proceeds"),
         tile("Return on cash needed", spct(T.peak_ret, 1), "profit ÷ cash needed", cls(T.peak_ret))),
       h("h2", null, PSETS.map(x => x[1]).join(" vs ")),
       compare,
       h("h2", null, "Profit over time"),
-      h("p", { class: "sub" }, `Profit by each date, each lot counted on the day of its best price (for open days, the best from day 3 to day 15). All ${PSETS.length} portfolios, the selected one in bold.`),
+      h("p", { class: "sub" }, cfg.plan3 ? `Profit by each date, each lot counted on the day it is sold (lots still held on today's date, at today's close). All ${PSETS.length} portfolios, the selected one in bold.`
+        : `Profit by each date, each lot counted on the day of its best price (for open days, the best from day 3 to day 15). All ${PSETS.length} portfolios, the selected one in bold.`),
       chart,
       h("h2", null, "Day by day"),
-      h("p", { class: "sub" }, `Newest first. Open a day to see its ${n === 1 ? "lot" : n + " lots"}; click a lot for the share's page. A new day is added once it is ${T.buffer} days old.`),
+      h("p", { class: "sub" }, `Newest first. Open a day to see its ${n === 1 ? "lot" : n + " lots"}; click a lot for the share's page. ${cfg.plan3 ? "A new day is added 3 sessions after buying." : `A new day is added once it is ${T.buffer} days old.`}`),
       P.days.map((d, i) => dayCard(d, i === 0)),
       h("p", { class: "small muted", style: "margin-top:6px" }, `Prices are corrected for bonus shares and dividends. The full lot-by-lot record is in ${cfg.csv} in the repository.`));
     requestAnimationFrame(() => {
@@ -1377,41 +1387,29 @@
       if (!res.ok) return h("div", { class: "note" }, "Bottom picks aren't available yet. They appear after the next site update.");
       S.bot = await res.json();
     }
-    const B = S.bot, R = B.rules || {}, L = B.list || [];
+    const B = S.bot, R = B.rules || {}, L = B.list || [], SG = B.signs || {};
+    const NEG = new Set(["tiny_float", "dear"]);
     const pos = p => h("span", null, h("span", { class: "bbar", title: "Where today's price sits in its 2-year range" }, h("i", { style: `left:calc(${Math.min(1, Math.max(0, p || 0)) * 100}% - 2px)` })), pct(p));
-    const row = r => h("tr", { class: r.rank <= B.top ? "btop" : "", onclick: () => go(r.sym) },
-      h("td", null, "#" + r.rank), h("td", null, h("b", null, r.sym), " ", badge(r.verdict), h("div", { class: "small muted" }, `${r.sector} · ${r.cat}`)),
-      h("td", { class: "r" }, num(r.price)), h("td", null, pos(r.pos), h("div", { class: "small muted" }, `${num(r.range_lo)} – ${num(r.range_hi)}`)),
-      h("td", { class: "r" }, String(r.rebounds)), h("td", { class: "r" }, spct(r.avg_up, 0)),
-      h("td", null, r.turning ? h("span", { class: "bturn" }, "▲ Turning up") : h("span", { class: "muted" }, "Not yet"),
-        h("div", { class: "small muted" }, `${spct(r.up20, 1)} off 20-day low`)),
-      h("td", { class: "r" }, r.site_rank ? "#" + r.site_rank : "–"),
-      h("td", { class: "r g" }, num(r.take_profit)), h("td", { class: "r down" }, num(r.stop)), h("td", null, r.sell_by ? Charts.fmtDate(r.sell_by) : "–"));
-    const table = rows => h("div", { class: "tbl-wrap" }, h("table", null,
-      h("thead", null, h("tr", null, ["#", "Share", "Price", "In 2-year range", "Past bounces", "Avg bounce", "Now", "Site rank", "Take-profit", "Stop", "Sell by"]
-        .map((c, i) => h("th", { class: [2, 4, 5, 7, 8, 9].includes(i) ? "r" : "" }, c)))),
-      h("tbody", null, rows.map(row))));
-    const top = L.slice(0, B.top), rest = L.slice(B.top);
     const bySym = Object.fromEntries(S.summary.stocks.map(r => [r.sym, r]));
+    const info = b => h("div", { class: "bline small" },
+      h("div", null, h("b", null, `Bottom score ${b.score}`), b.z ? h("span", { class: "muted" }, ` → ranks as ${b.rank_score} (Z needs one more point)`) : null, " · ",
+        pos(b.pos), ` of 2-year range (${num(b.range_lo)} – ${num(b.range_hi)})`),
+      h("div", { class: "bsigns" }, (b.signs || []).map(k => h("span", { class: "bsign" + (NEG.has(k) ? " neg" : "") }, (NEG.has(k) ? "− " : "+ ") + (SG[k] || k)))),
+      h("div", null, h("b", null, "3-month plan: "), `target Tk ${num(b.target)} (+${pct(R.target)})`, h("span", { class: "muted" }, ` · stretch Tk ${num(b.target2)} (+${pct(R.target2)})`),
+        ` · no stop-loss · sell by ${Charts.fmtDate(b.sell_by)}`));
     return h("div", { class: "bview" },
       h("h1", null, "Bottom picks"),
-      h("p", { class: "sub" }, `Shares at rock bottom that usually bounce back: today's top ${B.top}, as of ${Charts.fmtDate(B.asof)}. ` +
-        `A share is on the list when its price is in the bottom ${pct(R.bottom)} of its 2-year range and it has bounced ${pct(R.rebound)}+ within ${R.rebound_days} sessions ` +
-        `at least ${R.min_rebounds} times before (a swing low, then a ${pct(R.rebound)} rise). It also needs Tk ${R.min_turnover} mn+ turnover a day, a price of Tk ${R.min_price}+, and a tag that isn't Sell.`),
-      h("p", { class: "sub" }, "Order: Buy tags first, then Neutral; within each, shares already turning up (above their 10-day average and higher than a week ago) first, then the site's lead. " +
-        "Take-profit, stop and sell-by are the site's usual 1-month plan for the share."),
-      h("div", { class: "note" }, h("b", null, "Not a proven edge. "),
-        "In a study of Oct 2025 – Sep 2026, bottom shares as a group did worse than the average share over the next 3 months (even with the bounce habit); the ones already turning up did about as well as the market. " +
-        "Among the site's own Buy calls (Sep – Dec 2026), bottom shares did better than other Buys, which is why Buy tags come first, but that is only a few months of data."),
-      top.length ? h("div", { class: "picks" }, top.map(b => {
-        const r = bySym[b.sym];
-        const info = h("div", { class: "bline small" }, pos(b.pos), ` of 2-year range (${num(b.range_lo)} – ${num(b.range_hi)}) · `,
-          h("b", null, `${b.rebounds} past bounces`), `, avg ${spct(b.avg_up, 0)} · `,
-          b.turning ? h("span", { class: "bturn" }, "▲ Turning up") : h("span", { class: "muted" }, "not turning yet"));
-        return r ? pickCard(r, b.rank, "buy", info) : null;
-      })) : h("div", { class: "note" }, "No share is on the bottom list today."),
-      h("p", { class: "small", style: "margin-top:8px" }, h("a", { href: "#bport" }, "Bottom portfolio: what buying this list every day would have made →")),
-      rest.length ? h("details", { class: "card", style: "margin-top:12px" }, h("summary", null, `The rest of today's list (${rest.length} more)`), table(rest)) : null);
+      h("p", { class: "sub" }, `Shares near the bottom of their 2-year range that haven't moved yet, for a hold of up to 3 months: today's top ${L.length}, as of ${Charts.fmtDate(B.asof)}. ` +
+        `On the list: price in the bottom ${pct(R.bottom)} of its 2-year range, up less than ${pct(R.max_r20)} over the last month, Tk ${R.min_turnover} mn+ turnover a day, price Tk ${R.min_price}+.`),
+      h("p", { class: "sub" }, `Bottom score: +1 each for 2+ past bounces of ${pct(R.rebound)}+, a big bounce habit (4+ bounces or 28%+ on average), volume dried up (last month at most half its 6-month norm), ` +
+        `volume waking (last week 1.3×+ the month), price still quiet (up less than 3% this week), cheap on book (price ≤ 0.8× book value); −1 each for a very small free float and price 2×+ book value. ` +
+        `Z-category shares rank one point lower. Ties: non-Z first, then the site's lead. The card's own take-profit and stop are the site's usual 1-month plan; the purple line is the 3-month plan.`),
+      h("div", { class: "note" }, h("b", null, "How it did (Jun 2025 – Sep 2026, 3 months after buying, against the average share). "),
+        "Score 4+ beat the average share in all 3 periods (+7.2%, +4.0%, +2.9%), touched +30% within 3 months 27% / 45% / 16% of the time (average share 21% / 30% / 11%) and ended 15%+ down far less often. " +
+        "Z shares at score 4 were weaker in the latest period and crashed more, so they rank one lower. A +25–35% target did as well as holding; stop-losses made it worse. The thresholds were picked on the same data, so expect less."),
+      L.length ? h("div", { class: "picks" }, L.map(b => { const r = bySym[b.sym]; return r ? pickCard(r, b.rank, "buy", info(b)) : null; }))
+        : h("div", { class: "note" }, "No share is on the bottom list today."),
+      h("p", { class: "small", style: "margin-top:8px" }, h("a", { href: "#bport" }, "Bottom portfolio: what following this list's 3-month plan every day would have made →")));
   }
 
   // ---------- Volume portfolio: the Volume spike list's top 20 tracked for 10 sessions, and top 1/3/5/10 bought every day
