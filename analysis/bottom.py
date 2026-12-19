@@ -30,8 +30,8 @@ worse), sell by 3 months after buying.
 Portfolio: each day Tk 1,00,000 goes into the top 1 / 3 / 5 / 10 of the list at the day's close
 (as the Portfolio page: Tk 40k/30k/30k for Top 3, equal otherwise), whole shares. Each lot follows
 the plan: sold at +25% the first day the high reaches it (from the 3rd session; a share bought can't
-be sold sooner), otherwise at the close on its sell-by date. Lots still running are valued at the
-latest close and marked open. Prices are the bonus / dividend corrected series; commission not counted.
+be sold sooner), otherwise at the close on its sell-by date. A buying day joins once it is a month
+old; lots still running are valued at the latest close and marked open. Prices are the bonus / dividend corrected series; commission not counted.
 """
 
 import numpy as np
@@ -53,6 +53,7 @@ TINY_FLOAT_Q = 0.30
 TARGET, TARGET2 = 0.25, 0.35
 HOLD_MONTHS = 3
 FIRST_SELL = 3                     # first session a lot can be sold
+MIN_AGE_MONTHS = 1                 # a buying day joins the portfolio once it is a month old
 TOP = 20
 BACKFILL_MONTHS = 6
 LIVE_FROM = "2026-12-20"
@@ -176,6 +177,7 @@ def lots(picks, m):
     if picks.empty:
         return pd.DataFrame()
     last = str(m.dates[-1])
+    min_age = (pd.Timestamp(last) - pd.DateOffset(months=MIN_AGE_MONTHS)).strftime("%Y-%m-%d")
     pos = {str(d): i for i, d in enumerate(m.dates)}
     out = []
     for k, amounts in SETS.items():
@@ -184,7 +186,7 @@ def lots(picks, m):
             amt = amounts[int(r.rank)]
             qty = int(amt // r.price)
             base = m.close.at[m.dates[i], r.symbol]
-            if qty == 0 or not (np.isfinite(base) and base > 0) or i + FIRST_SELL > len(m.dates) - 1:
+            if qty == 0 or not (np.isfinite(base) and base > 0) or r.date > min_age:   # bought less than a month ago
                 continue
             fut = [x for x in m.dates[i + FIRST_SELL:] if str(x) <= r.sell_by]
             hit = None
@@ -243,7 +245,7 @@ def summary(picks, today, lots_, m, sig, F):
             "rules": {"bottom": BOTTOM, "max_r20": MAX_R20, "range_days": RANGE_DAYS, "rebound": REBOUND,
                       "rebound_days": REBOUND_DAYS, "min_turnover": MIN_TURNOVER, "min_price": MIN_PRICE,
                       "target": TARGET, "target2": TARGET2, "hold_months": HOLD_MONTHS,
-                      "backfill_months": BACKFILL_MONTHS, "live_from": LIVE_FROM},
+                      "backfill_months": BACKFILL_MONTHS, "live_from": LIVE_FROM, "min_age_months": MIN_AGE_MONTHS},
             "plan": "3month",
             "source_days": {k: int(src.get(k, 0)) for k in ("reconstructed", "backfilled", "live")},
             "first": str(picks["date"].min()) if len(picks) else None, "sets": sets}

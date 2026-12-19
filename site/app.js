@@ -1329,7 +1329,7 @@
     const out = h("div", { class: "pview", style: `--pc:var(${colorVar})` }, ...head,
       cfg.plan3 ? h("p", { class: "sub", style: "margin-top:12px" }, `${label}: each session, Tk 1,00,000 goes in: ${amts}, whole shares at that day's close. ` +
         `Each lot is sold at +25% on the first day its high reaches it (from 3 sessions after buying; a share can't be sold sooner), otherwise at the close 3 months after buying. No stop-loss. Commission is not counted. ` +
-        `Finished lots: ${T.lots - (P.days.reduce((a, d) => a + d.lots.filter(l => l.status === "open").length, 0))} (${T.targets || 0} reached +25%). Lots still held are valued at today's close. ` +
+        `Finished lots: ${T.lots - (P.days.reduce((a, d) => a + d.lots.filter(l => l.status === "open").length, 0))} (${T.targets || 0} reached +25%). Only days bought at least 1 month ago are shown; lots still held are valued at today's close. ` +
         `Shown: ${Charts.fmtDate(T.first)} to ${Charts.fmtDate(T.last)}.`) :
       h("p", { class: "sub", style: "margin-top:12px" }, `${label}: each session, Tk 1,00,000 goes in: ${amts}, whole shares at that day's close. ` +
         `Each lot is sold at the highest day's high from 3 days after buying (a share can't be sold sooner) to its sell-by date (one month). Commission is not counted. ` +
@@ -1358,7 +1358,7 @@
         : `Profit by each date, each lot counted on the day of its best price (for open days, the best from day 3 to day 15). All ${PSETS.length} portfolios, the selected one in bold.`),
       chart,
       h("h2", null, "Day by day"),
-      h("p", { class: "sub" }, `Newest first. Open a day to see its ${n === 1 ? "lot" : n + " lots"}; click a lot for the share's page. ${cfg.plan3 ? "A new day is added 3 sessions after buying." : `A new day is added once it is ${T.buffer} days old.`}`),
+      h("p", { class: "sub" }, `Newest first. Open a day to see its ${n === 1 ? "lot" : n + " lots"}; click a lot for the share's page. ${cfg.plan3 ? "A new day is added once it is 1 month old, so every lot shown has had at least a month." : `A new day is added once it is ${T.buffer} days old.`}`),
       P.days.map((d, i) => dayCard(d, i === 0)),
       h("p", { class: "small muted", style: "margin-top:6px" }, `Prices are corrected for bonus shares and dividends. The full lot-by-lot record is in ${cfg.csv} in the repository.`));
     requestAnimationFrame(() => {
