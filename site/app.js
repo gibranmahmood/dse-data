@@ -1393,20 +1393,22 @@
     const bySym = Object.fromEntries(S.summary.stocks.map(r => [r.sym, r]));
     const info = b => h("div", { class: "bline small" },
       h("div", null, h("b", null, `Bottom score ${b.score}`), b.z ? h("span", { class: "muted" }, ` → ranks as ${b.rank_score} (Z needs one more point)`) : null, " · ",
-        pos(b.pos), ` of 2-year range (${num(b.range_lo)} – ${num(b.range_hi)})`),
+        pos(b.pos), ` of 2-year range (${num(b.range_lo)} – ${num(b.range_hi)}) · `, h("b", null, `sitting at the bottom: no new low for ${b.low_age} sessions`)),
       h("div", { class: "bsigns" }, (b.signs || []).map(k => h("span", { class: "bsign" + (NEG.has(k) ? " neg" : "") }, (NEG.has(k) ? "− " : "+ ") + (SG[k] || k)))),
       h("div", null, h("b", null, "3-month plan: "), `target Tk ${num(b.target)} (+${pct(R.target)})`, h("span", { class: "muted" }, ` · stretch Tk ${num(b.target2)} (+${pct(R.target2)})`),
         ` · no stop-loss · sell by ${Charts.fmtDate(b.sell_by)}`));
     return h("div", { class: "bview" },
       h("h1", null, "Bottom picks"),
       h("p", { class: "sub" }, `Shares near the bottom of their 2-year range that haven't moved yet, for a hold of up to 3 months: today's top ${L.length}, as of ${Charts.fmtDate(B.asof)}. ` +
-        `On the list: price in the bottom ${pct(R.bottom)} of its 2-year range, up less than ${pct(R.max_r20)} over the last month, Tk ${R.min_turnover} mn+ turnover a day, price Tk ${R.min_price}+.`),
+        `On the list: price in the bottom ${pct(R.bottom)} of its 2-year range, up less than ${pct(R.max_r20)} over the last month, Tk ${R.min_turnover} mn+ turnover a day, price Tk ${R.min_price}+, ` +
+        `and sitting at the bottom, not a falling knife: no new ${R.low_window}-session low in the last ${R.no_new_low} sessions, its 10-day average not falling, and its recent low holding.`),
       h("p", { class: "sub" }, `Bottom score: +1 each for 2+ past bounces of ${pct(R.rebound)}+, a big bounce habit (4+ bounces or 28%+ on average), volume dried up (last month at most half its 6-month norm), ` +
         `volume waking (last week 1.3×+ the month), price still quiet (up less than 3% this week), cheap on book (price ≤ 0.8× book value); −1 each for a very small free float and price 2×+ book value. ` +
         `Z-category shares rank one point lower. Ties: non-Z first, then the site's lead. The card's own take-profit and stop are the site's usual 1-month plan; the purple line is the 3-month plan.`),
       h("div", { class: "note" }, h("b", null, "How it did (Jun 2025 – Sep 2026, 3 months after buying, against the average share). "),
         "Score 4+ beat the average share in all 3 periods (+7.2%, +4.0%, +2.9%), touched +30% within 3 months 27% / 45% / 16% of the time (average share 21% / 30% / 11%) and ended 15%+ down far less often. " +
-        "Z shares at score 4 were weaker in the latest period and crashed more, so they rank one lower. A +25–35% target did as well as holding; stop-losses made it worse. The thresholds were picked on the same data, so expect less."),
+        "Z shares at score 4 were weaker in the latest period and crashed more, so they rank one lower. A +25–35% target did as well as holding; stop-losses made it worse. The thresholds were picked on the same data, so expect less. " +
+        "Leaving out shares still making new lows (falling knives) cost some return on average, since part of a bounce comes straight off the low, but did better in the falling market of Jun–Aug 2026."),
       L.length ? h("div", { class: "picks" }, L.map(b => { const r = bySym[b.sym]; return r ? pickCard(r, b.rank, "buy", info(b)) : null; }))
         : h("div", { class: "note" }, "No share is on the bottom list today."),
       h("p", { class: "small", style: "margin-top:8px" }, h("a", { href: "#bport" }, "Bottom portfolio: what following this list's 3-month plan every day would have made →")));

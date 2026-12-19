@@ -5,7 +5,12 @@ bottom score, for a hold of up to 3 months. And a Top 1 / 3 / 5 / 10 portfolio t
 A share is on a day's bottom list when, using only what was known that day:
   - its close is in the bottom 25% of its 2-year range (lowest to highest close of the last
     500 sessions, at least 250 sessions of history), and it is up less than 10% over 20 sessions,
-  - it trades: average turnover of Tk 0.5 mn+ a day over 20 sessions, price Tk 3+, not a fund or bond.
+  - it trades: average turnover of Tk 0.5 mn+ a day over 20 sessions, price Tk 3+, not a fund or bond,
+  - it is sitting at the bottom, not still falling: no new 60-session closing low in the last 10
+    sessions, its 10-day average not falling, and its recent low holding (the last 10 sessions' low no
+    more than 2% under the low of the 30 sessions before). Tested (Jun 2025 to Nov 2026): this costs
+    some return on average (part of a bounce comes straight off the low) but did better in the falling
+    market of Jun to Aug 2026; kept as the user's risk rule.
 
 Bottom score (+1 each): bounced 20%+ within 60 sessions at least twice before (a swing low: lowest
 close within 20 sessions either side, counted only once both are known); a big habit (4+ such
@@ -50,6 +55,10 @@ DRY, WAKE, QUIET = 0.5, 1.3, 0.03
 BIG_REBOUNDS, BIG_AVG = 4, 0.28
 CHEAP, DEAR = 0.8, 2.0
 TINY_FLOAT_Q = 0.30
+# Sitting at the bottom, not a falling knife: no new 60-session closing low in the last 10 sessions,
+# the 10-day average not falling (at most -1% over 5 sessions), and the last 10 sessions' low at most
+# 2% under the low of the 30 sessions before.
+NO_NEW_LOW, LOW_WINDOW, MA_SLOPE, LOW_SLACK = 10, 60, -0.01, 0.02
 TARGET, TARGET2 = 0.25, 0.35
 HOLD_MONTHS = 3
 FIRST_SELL = 3                     # first session a lot can be sold
@@ -108,7 +117,12 @@ def features(m, shares):
     }
     score = sum(S[k].fillna(False).astype(int) for k in ("habit", "big_habit", "dry", "wake", "quiet", "cheap")) \
         - S["tiny_float"].fillna(False).astype(int) - S["dear"].fillna(False).astype(int)
-    return {"pos": (C - lo) / (hi - lo), "r20": C / C.shift(20) - 1, "turnover": v20, "lo": lo, "hi": hi,
+    L = m.low[shares]
+    low_age = C.rolling(LOW_WINDOW).apply(lambda a: LOW_WINDOW - 1 - np.argmin(a), raw=True)
+    ma10 = C.rolling(10).mean()
+    held_low = L.rolling(10).min() >= L.shift(10).rolling(30).min() * (1 - LOW_SLACK)
+    stable = (low_age >= NO_NEW_LOW) & (ma10 / ma10.shift(5) - 1 >= MA_SLOPE) & held_low
+    return {"stable": stable, "low_age": low_age, "pos": (C - lo) / (hi - lo), "r20": C / C.shift(20) - 1, "turnover": v20, "lo": lo, "hi": hi,
             "nreb": nreb, "avg_up": avg_up, "pb": pb, "dry_ratio": v20 / v120, "wake_ratio": v5 / v20,
             "r5": C / C.shift(5) - 1, "signs": S, "score": score}
 
@@ -128,9 +142,10 @@ def day_tags(sig, recon):
 def day_list(F, dt, tag, m, shares, zcat):
     """The day's whole bottom list, ranked."""
     q = pd.DataFrame({"pos": F["pos"].loc[dt], "r20": F["r20"].loc[dt], "turnover": F["turnover"].loc[dt],
-                      "score": F["score"].loc[dt], "price": m.raw_close.loc[dt, shares]})
+                      "score": F["score"].loc[dt], "price": m.raw_close.loc[dt, shares],
+                      "stable": F["stable"].loc[dt].fillna(False).astype(bool)})
     q = q[(q["pos"] <= BOTTOM) & (q["r20"] < MAX_R20) & (q["turnover"] >= MIN_TURNOVER)
-          & (q["price"] >= MIN_PRICE) & m.traded.loc[dt, shares]]
+          & (q["price"] >= MIN_PRICE) & m.traded.loc[dt, shares] & q["stable"]]
     if q.empty:
         return q
     q["z"] = zcat.reindex(q.index).astype(int)
@@ -226,7 +241,7 @@ def summary(picks, today, lots_, m, sig, F):
         rows.append({"rank": int(r["brank"]), "sym": s, "verdict": r["verdict"], "price": _f(r["price"], 2),
                      "score": int(r["score"]), "rank_score": int(r["rank_score"]), "z": bool(r["z"]),
                      "signs": [key for key, _ in SIGNS if bool(F["signs"][key].at[dt, s])],
-                     "pos": _f(r["pos"]), "r20": _f(r["r20"]), "rebounds": int(F["nreb"].at[dt, s]),
+                     "pos": _f(r["pos"]), "r20": _f(r["r20"]), "low_age": int(F["low_age"].at[dt, s]), "rebounds": int(F["nreb"].at[dt, s]),
                      "avg_up": _f(F["avg_up"].at[dt, s]), "pb": _f(F["pb"].at[dt, s], 2),
                      "dry_ratio": _f(F["dry_ratio"].at[dt, s], 2), "wake_ratio": _f(F["wake_ratio"].at[dt, s], 2),
                      "range_lo": _f(F["lo"].at[dt, s] * k, 2), "range_hi": _f(F["hi"].at[dt, s] * k, 2),
@@ -242,7 +257,7 @@ def summary(picks, today, lots_, m, sig, F):
         sets[k] = sm
     src = picks.groupby("source")["date"].nunique().to_dict() if len(picks) else {}
     return {"asof": last, "top": TOP, "list": rows, "signs": dict(SIGNS),
-            "rules": {"bottom": BOTTOM, "max_r20": MAX_R20, "range_days": RANGE_DAYS, "rebound": REBOUND,
+            "rules": {"no_new_low": NO_NEW_LOW, "low_window": LOW_WINDOW, "bottom": BOTTOM, "max_r20": MAX_R20, "range_days": RANGE_DAYS, "rebound": REBOUND,
                       "rebound_days": REBOUND_DAYS, "min_turnover": MIN_TURNOVER, "min_price": MIN_PRICE,
                       "target": TARGET, "target2": TARGET2, "hold_months": HOLD_MONTHS,
                       "backfill_months": BACKFILL_MONTHS, "live_from": LIVE_FROM, "min_age_months": MIN_AGE_MONTHS},
